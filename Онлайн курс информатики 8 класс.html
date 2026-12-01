@@ -398,6 +398,7 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
 .grade-scale{font-size:13px;color:var(--muted);margin-top:6px}
 .hintbox div{line-height:1.5}
 .fmt{font-size:12px;color:var(--muted);margin-top:4px;padding-left:28px}
+.fmt.teacher-ans{margin-top:6px;padding:6px 8px;background:#EFF6FF;border:1px dashed #9EC5FE;border-radius:6px;color:#1E3A8A;font-size:13px}
 .honor-badge{background:#e8f3ec;color:var(--i);font-size:13px;font-weight:700;padding:3px 12px;border-radius:99px;vertical-align:middle;letter-spacing:.01em}
 .report-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0 20px}
 @media (max-width:700px){.report-grid{grid-template-columns:repeat(2,1fr)}}
@@ -1171,6 +1172,7 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
           (solved ? "Решено" : "Отметить решённым") + '</button>' : '') +
       '</div>' +
       '<div class="fmt">' + (auto ? fmtHint(rec.t) : "Открытый ответ — рассуждение, сверься с критериями") + '</div>' +
+      (IS_ADMIN && rec.t.k ? '<div class="fmt teacher-ans"><b>Ответ для учителя:</b> ' + esc(rec.t.k) + '</div>' : '') +
       '<div class="feedback" data-fb aria-live="polite"></div>' +
       '<div class="hintbox" data-hint hidden></div>' +
     '</article>';
@@ -1748,6 +1750,7 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
           '<button class="mini' + (isSolved(t) ? " on" : "") + '" data-act="solve">' + (isSolved(t) ? "Решено" : "Отметить решённым") + '</button>' +
         '</div>' +
         '<div class="fmt">' + (r.t.k ? fmtHint(r.t) : "Открытый ответ — рассуждение, сверься с критериями") + '</div>' +
+        (IS_ADMIN && r.t.k ? '<div class="fmt teacher-ans"><b>Ответ для учителя:</b> ' + esc(r.t.k) + '</div>' : '') +
         '<div class="feedback" data-fb aria-live="polite"></div>' +
         '<div class="hintbox" data-hint hidden></div></article>';
     }).join("");
