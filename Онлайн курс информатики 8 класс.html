@@ -241,10 +241,38 @@ input[type="search"]{flex:1;min-width:180px}
 .kv{display:grid;gap:10px;margin-top:10px}
 .kv div{display:flex;gap:10px;font-size:14.5px}
 .kv b{min-width:120px;font-weight:600}
-.plan-table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px;table-layout:fixed}
-.plan-table th,.plan-table td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
-.plan-table th:nth-child(1),.plan-table td:nth-child(1){width:44px}
+.plan-table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+.plan-table th,.plan-table td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.plan-table th:first-child,.plan-table td:first-child{width:44px}
 .plan-table th:nth-child(3),.plan-table td:nth-child(3){width:64px}
+/* компактные таблицы и сводка (страница результатов) */
+.plan-table th{white-space:nowrap}
+.tt{width:100%;border-collapse:collapse;font-size:13.5px}
+.tt th,.tt td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.tt th{font-size:11.5px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:600;white-space:nowrap}
+.tt tr:last-child td{border-bottom:0}
+.tt .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tt .sub{color:var(--muted);font-weight:400;font-size:12.5px}
+.tt td b{font-weight:600}
+.tt .gr.g5{color:#177245}.tt .gr.g4{color:#2f6f9f}.tt .gr.g3{color:#a06a12}.tt .gr.g2{color:#b03a3a}
+.mini-kpi{display:flex;flex-wrap:wrap;gap:6px 18px;margin:2px 0 14px;font-size:13.5px;color:var(--muted)}
+.mini-kpi b{color:var(--ink);font-size:15px;font-variant-numeric:tabular-nums}
+.card.tight{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:10px;box-shadow:none}
+.card.tight .card-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-weight:600;font-size:14px;margin-bottom:6px}
+.card.tight .card-h .hint{font-weight:400;font-size:12.5px;color:var(--muted)}
+.mini-search{padding:4px 8px;font-size:12.5px;border:1px solid var(--line);border-radius:6px;margin-left:auto;max-width:180px;background:var(--bg);color:var(--ink)}
+.mods{font-size:11.5px;line-height:1.9;max-width:270px}
+.mchip{display:inline-block;padding:0 4px;border-radius:4px;background:#f1f2f6;color:#5a6472;margin:0 3px 2px 0;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mchip b{font-weight:600;color:inherit}
+.mchip.m3{background:#e2f3e8;color:#177245}
+.mchip.m1{background:#fdf1dc;color:#8a5a10}
+.mchip.m0{background:#f6f7fa;color:#a6adba}
+.fb-theme{margin-top:10px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.fb-theme .fb-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:7px 10px;background:#f6f7fa;font-size:13.5px}
+.fb-theme .fb-h .g{font-weight:600}
+.fb-student{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.fb-student:first-child{border-top:0;padding-top:0;margin-top:4px}
+.fb-student .fb-name{font-weight:600;font-size:14px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .table-scroll{overflow-x:auto}
 .plan-table th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600}
 .plan-table tr:last-child td{border-bottom:0}
@@ -730,28 +758,25 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
       return { s: s, st: st, stats: st ? studentStats(st) : null };
     }).filter(function (x) { return x.st; });
 
-    var totalSolved = 0;
-    var gradesSum = 0, gradesN = 0;
-    var clsMap = {};
+    var totalSolved = 0, gradesSum = 0, gradesN = 0, clsMap = {};
     loaded.forEach(function (x) {
       totalSolved += x.stats.solved;
       gradesSum += x.stats.grade; gradesN++;
       var c = x.s.cls || "—";
       if (!clsMap[c]) clsMap[c] = { n: 0, pct: 0, grade: 0 };
-      clsMap[c].n++;
-      clsMap[c].pct += x.stats.pct;
-      clsMap[c].grade += x.stats.grade;
+      clsMap[c].n++; clsMap[c].pct += x.stats.pct; clsMap[c].grade += x.stats.grade;
     });
     var avgGrade = gradesN ? Math.round(gradesSum / gradesN * 10) / 10 : 0;
     var clsRows = Object.keys(clsMap).sort().map(function (c) {
       var o = clsMap[c];
-      return '<tr><td>' + esc(c) + '</td><td>' + o.n + '</td>' +
-        '<td>' + Math.round(o.pct / o.n) + '%</td><td>' + Math.round(o.grade / o.n) + ' / 9</td></tr>';
+      return '<tr><td>' + esc(c) + '</td><td class="num">' + o.n + '</td>' +
+        '<td class="num">' + Math.round(o.pct / o.n) + '%</td>' +
+        '<td class="num"><b>' + Math.round(o.grade / o.n) + '</b></td></tr>';
     }).join("");
 
     var rows = loaded.map(function (x) {
       var s = x.s, st = x.st, sts = x.stats;
-      var byMod = MODS.map(function (m) {
+      var mods = MODS.map(function (m) {
         var mt = 0, md = 0;
         m.lessons.forEach(function (lid) {
           var ll = byId[lid];
@@ -761,56 +786,50 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
             if (st.solved && st.solved[lid + "#" + i]) md++;
           });
         });
-        return m.num + ': ' + md + '/' + mt + (mt ? ' (' + Math.round(md / mt * 100) + '%)' : '');
-      }).join(' · ');
-      var last = esc(s.updated || "—");
-      var streak = (st.days && st.days.count) || 0;
-      var name = s.name;
+        return { n: m.num, md: md, mt: mt, title: m.title };
+      });
+      var chips = mods.map(function (m) {
+        var p = m.mt ? Math.round(m.md / m.mt * 100) : 0;
+        var cl = m.md === 0 ? "m0" : (p >= 60 ? "m3" : "m1");
+        return '<span class="mchip ' + cl + '" title="' + esc(m.title) + '">' + m.n +
+          ' <b>' + m.md + '</b>/' + m.mt + '</span>';
+      }).join('');
       return '<tr>' +
-        '<td>' + esc(name) + '</td>' +
-        '<td>' + esc(s.cls) + '</td>' +
-        '<td>' + sts.solved + ' / ' + TOTAL + '</td>' +
-        '<td>' + sts.pct + '%</td>' +
-        '<td>' + sts.grade + ' / 9</td>' +
-        '<td>' + levelFromXp(sts.xp) + ' · ' + sts.xp + ' XP</td>' +
-        '<td>' + streak + '</td>' +
-        '<td>' + last + '</td>' +
-        '</tr>' +
-        '<tr class="detail-row"><td colspan="8"><div class="detail-box">' +
-        '<b>По модулям:</b> ' + esc(byMod) +
-        '</div></td></tr>';
+        '<td><b>' + esc(s.name) + '</b> <span class="sub">' + esc(s.cls || '—') + '</span></td>' +
+        '<td class="num">' + sts.solved + '<span class="sub">/' + TOTAL + '</span></td>' +
+        '<td class="num">' + sts.pct + '%</td>' +
+        '<td class="num"><b class="gr g' + (sts.grade >= 8 ? 5 : sts.grade >= 6 ? 4 : sts.grade >= 4 ? 3 : 2) + '">' + sts.grade + '</b></td>' +
+        '<td class="mods">' + chips + '</td>' +
+        '<td class="num">' + levelFromXp(sts.xp) + '</td>' +
+        '<td class="num">' + esc((s.updated || '—').slice(5)) + '</td>' +
+        '</tr>';
     }).join("");
 
     return '<div class="view">' +
-      '<div class="crumbs"><span>Админ · результаты обучающихся</span></div>' +
-      '<h1 class="page-h1">Результаты обучающихся</h1>' +
-      '<p class="lead">Сводка по автоматически собранным профилям на этом компьютере.</p>' +
-      '<div class="report-grid">' +
-        '<div class="rep-card"><b>' + loaded.length + '</b><span>учеников</span></div>' +
-        '<div class="rep-card"><b>' + totalSolved + ' / ' + (loaded.length * TOTAL) + '</b><span>заданий решено суммарно</span></div>' +
-        '<div class="rep-card"><b>' + avgGrade + ' / 9</b><span>средняя оценка</span></div>' +
-        '<div class="rep-card"><b>' + activeToday(loaded) + '</b><span>активных сегодня</span></div>' +
+      '<h1 class="page-h1">Результаты</h1>' +
+      '<div class="mini-kpi">' +
+        '<span><b>' + loaded.length + '</b> учеников</span>' +
+        '<span><b>' + totalSolved + '</b> / ' + (loaded.length * TOTAL) + ' задач</span>' +
+        '<span><b>' + avgGrade + '</b> / 9 средняя</span>' +
+        '<span><b>' + activeToday(loaded) + '</b> сегодня</span>' +
       '</div>' +
-      '<div class="card" style="margin-top:14px"><h3>Из Firebase (все ПК)</h3>' +
+      '<div class="card tight"><div class="card-h">Из Firebase <span class="hint">все компьютеры</span></div>' +
         '<div id="fb-admin-box"><p class="note">Загружаем…</p></div>' +
       '</div>' +
-      (clsRows ? '<div class="card"><h3>Сводка по классам</h3><div class="table-wrap"><table class="plan-table">' +
-        '<thead><tr><th>Класс</th><th>Учеников</th><th>Средний прогресс</th><th>Средняя оценка</th></tr></thead><tbody>' + clsRows + '</tbody></table></div></div>' : '') +
-      '<div class="card" style="margin-top:14px"><h3>Подробные результаты (локальные)</h3>' +
-        '<input type="search" id="admin-filter" placeholder="Поиск по имени или классу" aria-label="Поиск ученика" style="width:100%;margin:8px 0 10px">' +
-        '<div class="table-wrap"><table class="plan-table">' +
-        '<thead><tr><th>Ученик</th><th>Класс</th><th>Решено</th><th>Прогресс</th><th>Оценка</th><th>Уровень</th><th>Серия</th><th>Обновлено</th></tr></thead>' +
-        '<tbody id="admin-rows">' + rows + '</tbody></table></div></div>' +
-      '<p class="note">Прогресс хранится локально в браузере каждого компьютера. Для сбора с других машин используйте страницу «Отчёт» и экспорт JSON.</p>' +
-      '<div class="card" style="margin-top:14px"><h3>Темы курса</h3>' +
-        '<p style="margin-top:8px"><a class="btn ghost" href="#/map">Карта курса</a> ' +
-        '<a class="btn ghost" href="#/tasks">Все задания</a> ' +
-        '<a class="btn ghost" href="#/plan">Программа и часы</a></p>' +
+      (clsRows ? '<div class="card tight"><div class="card-h">По классам</div><table class="tt">' +
+        '<thead><tr><th>Класс</th><th class="num">Уч.</th><th class="num">Прогресс</th><th class="num">Оценка</th></tr></thead><tbody>' +
+        clsRows + '</tbody></table></div>' : '') +
+      '<div class="card tight"><div class="card-h">Этот компьютер ' +
+        '<input type="search" id="admin-filter" placeholder="поиск" aria-label="Поиск ученика" class="mini-search"></div>' +
+        '<div class="table-wrap"><table class="tt">' +
+        '<thead><tr><th>Ученик</th><th class="num">Решено</th><th class="num">%</th><th class="num">Оц.</th><th>Темы</th><th class="num">Ур.</th><th class="num">Дата</th></tr></thead>' +
+        '<tbody id="admin-rows">' + (rows || '<tr><td colspan="7" class="note">Пока нет локальных профилей.</td></tr>') + '</tbody></table></div>' +
+        '<p class="note">Колонка «Темы»: номер темы и решённых из всех. Зелёный — 60%+, серый — меньше, бледный — ноль.</p>' +
       '</div>' +
     '</div>';
   }
 
-  function levelFromXp(x) {
+    function levelFromXp(x) {
     var lv = 1;
     for (var i = 0; i < LEVELS.length; i++) if (x >= LEVELS[i]) lv = i + 1;
     return lv;
@@ -2376,46 +2395,136 @@ firstTry: 0, days: { last: "", count: 0, freeze: 0 }, week: { start: "", tasks: 
     fbFlush();
   }
 
-  // «Мой прогресс» — сводка по коду из Firestore (анонимно)
+  // «Результаты» — детальная сводка по кодам из Firestore, по темам
+  function fbNum(f) {
+    if (!f) return 0;
+    return Number(f.integerValue || f.doubleValue || 0);
+  }
+  function fbLessonTotals(lid) {
+    var l = byId[lid];
+    return l ? l.tasks.length : 0;
+  }
+  function gradeClass(avg) {
+    if (avg >= 8.5) return "5";
+    if (avg >= 6.5) return "4";
+    if (avg >= 4.5) return "3";
+    return "2";
+  }
+  function fbDocGetter(cb) {
+    // последовательное чтение подколлекций известных кодов (правила разрешают
+    // обычное чтение, но запрещают group-запрос), затем поиск новых кодов среди
+    // локально сохранённых профилей
+    var known = {};
+    listStudents().forEach(function (s) { if (s.name) known[s.name] = 1; });
+    try { (prefs.aliases || []).forEach(function (a) { if (a.code) known[a.code] = 1; }); } catch (e) {}
+    var codes = Object.keys(known);
+    var docs = [];
+    var idx = 0;
+    function next() {
+      if (idx >= codes.length) { cb(docs); return; }
+      var code = codes[idx++];
+      var url = "https://firestore.googleapis.com/v1/projects/" + FB_CFG.projectId +
+        "/databases/(default)/documents/" + fbSelf(code) + "?pageSize=1000&key=" + FB_CFG.apiKey;
+      fetch(url).then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (r) {
+          if (r && r.documents) r.documents.forEach(function (d) { docs.push(d); });
+          next();
+        })
+        .catch(function () { next(); });
+    }
+    next();
+  }
+
   function loadAdminFB() {
     var box = document.getElementById("fb-admin-box");
     if (!box) return;
-    if (!FB_CFG) { box.innerHTML = '<p class="note">Синхронизация не настроена (ключи не вставлены). Показываются только локальные профили этого ПК.</p>'; return; }
-    // Читаем всех учеников: коллекция progress (документы хранят агрегаты по кодам)
-    var url = "https://firestore.googleapis.com/v1/projects/" + FB_CFG.projectId +
-      "/databases/(default)/documents/progress?pageSize=300&key=" + FB_CFG.apiKey;
-    fetch(url).then(function (r) { return r.json(); }).then(function (j) {
-      var docs = (j && j.documents) || [];
-      if (!docs.length) { box.innerHTML = '<p class="note">В Firebase пока нет данных.</p>'; return; }
-      // Каждый документ прогресса: код ученика, класс, оценки по заданиям
+    if (!FB_CFG) { box.innerHTML = '<p class="note">Синхронизация не настроена. Показываются только локальные профили этого ПК.</p>'; return; }
+    box.innerHTML = '<p class="note">Загружаем результаты…</p>';
+
+    fbDocGetter(function (docs) {
+      if (!docs.length) { box.innerHTML = '<p class="note">В Firebase пока нет данных. Ученики появятся здесь после первых решённых заданий.</p>'; return; }
+
       var byCode = {};
       docs.forEach(function (d) {
         var f = d.fields || {};
-        var code = (f.code && f.code.stringValue) || (d.name || "").split("/").pop();
-        var cls = (f.cls && f.cls.stringValue) || "";
-        if (!byCode[code]) byCode[code] = { code: code, cls: cls, rows: [] };
-        byCode[code].rows.push(d);
+        var parts = (d.name || "").split("/");
+        var code = (f.code && f.code.stringValue) || (parts.length > 4 ? parts[parts.length - 3] : "");
+        if (!code) return;
+        var lesson = (f.lesson && f.lesson.stringValue) || "";
+        var task = (f.task && f.task.stringValue) || "";
+        if (!lesson) return;
+        if (!byCode[code]) byCode[code] = { code: code, cls: (f.cls && f.cls.stringValue) || "", lessons: {} };
+        if (!byCode[code].cls && f.cls) byCode[code].cls = f.cls.stringValue;
+        if (!byCode[code].lessons[lesson]) byCode[code].lessons[lesson] = {};
+        byCode[code].lessons[lesson][task] = {
+          score: fbNum(f.score),
+          attempts: fbNum(f.attempts),
+          last: (f.last && f.last.timestampValue) || ""
+        };
       });
-      var codes = Object.keys(byCode);
-      var totalDocs = docs.length;
-      var rowsHtml = codes.map(function (c) {
-        var o = byCode[c];
-        var sums = o.rows.reduce(function (a, r) {
-          var f = r.fields || {};
-          a.solved++;
-          a.score += Number((f.score && (f.score.integerValue || f.score.doubleValue)) || 0);
-          return a;
-        }, { solved: 0, score: 0 });
-        var grade = sums.solved ? Math.round(sums.score / sums.solved) : 0;
-        return '<tr><td>' + esc(c) + '</td><td>' + esc(o.cls) + '</td><td>' + sums.solved + '</td><td>' + grade + ' / 9</td></tr>';
-      }).join("");
-      box.innerHTML = '<div class="table-wrap"><table class="plan-table">' +
-        '<thead><tr><th>Код</th><th>Класс</th><th>Заданий решено</th><th>Средняя оценка</th></tr></thead><tbody>' +
-        rowsHtml + '</tbody></table></div>' +
-        '<p class="note">Всего документов в Firebase: ' + totalDocs + ' · учеников по кодам: ' + codes.length +
-        '. Сопоставляйте коды со своей таблицей «код → ФИО».</p>';
-    }).catch(function () {
-      box.innerHTML = '<p class="note">Не удалось загрузить данные из Firebase. Проверьте доступ к интернету и ключи.</p>';
+
+      var codes = Object.keys(byCode).sort(function (a, b) {
+        return (byCode[a].cls || "").localeCompare(byCode[b].cls || "") || a.localeCompare(b);
+      });
+
+      var html = '<p class="note" style="margin:0 0 8px">' + codes.length + ' ' +
+        plural(codes.length, ['код', 'кода', 'кодов']) + ' с данными. ' +
+        'Балл темы — среднее по решённым заданиям (1-я попытка — 9, 2-я — 6, 3-я и позже — 3). ' +
+        'Оценка: 8,5+ → «5», 6,5+ → «4», 4,5+ → «3».</p>';
+
+      codes.forEach(function (code) {
+        var o = byCode[code];
+        var grandSolved = 0, grandScore = 0, grandTotal = 0;
+        var blocks = "";
+        MODS.forEach(function (m) {
+          var mDone = 0, mTotal = 0, mScore = 0;
+          var rows = "";
+          m.lessons.forEach(function (lid) {
+            var l = byId[lid];
+            if (!l) return;
+            var total = fbLessonTotals(lid);
+            var rec = (o.lessons[lid] || {});
+            var done = 0, lscore = 0, first = 0, second = 0, late = 0;
+            for (var i = 0; i < total; i++) {
+              var r = rec[String(i)];
+              if (!r) continue;
+              done++; lscore += r.score;
+              if (r.attempts <= 1) first++; else if (r.attempts === 2) second++; else late++;
+            }
+            mDone += done; mTotal += total; mScore += lscore;
+            if (!done) return;
+            var lavg = Math.round(lscore / done);
+            var lg = gradeClass(lavg);
+            rows += '<tr><td><span class="sub">' + esc(lid) + '</span></td><td>' + esc(l.title) + '</td>' +
+              '<td class="num">' + done + '<span class="sub">/' + total + '</span></td>' +
+              '<td class="num sub">' + first + '/' + second + '/' + late + '</td>' +
+              '<td class="num">' + lavg + '</td>' +
+              '<td class="num"><b class="gr g' + lg + '">' + lg + '</b></td></tr>';
+          });
+          grandTotal += mTotal; grandSolved += mDone; grandScore += mScore;
+          var mAvg = mDone ? mScore / mDone : 0;
+          var mGrade = mDone ? gradeClass(mAvg) : "—";
+          var gcls = mDone ? (mAvg >= 8.5 ? 5 : mAvg >= 6.5 ? 4 : mAvg >= 4.5 ? 3 : 2) : 0;
+          blocks += '<div class="fb-theme">' +
+            '<div class="fb-h"><span><b>' + esc(m.title) + '</b></span>' +
+              '<span>' + mDone + '/' + mTotal +
+              (mDone ? ' · ' + mAvg.toFixed(1) + '/9 · <span class="g gr g' + gcls + '">«' + mGrade + '»</span>' : ' · нет решений') +
+            '</span></div>' +
+            (rows ? '<table class="tt"><thead><tr><th>Урок</th><th>Тема</th><th class="num">Решено</th><th class="num">1/2/3+</th><th class="num">Балл</th><th class="num">Оц.</th></tr></thead>' +
+              '<tbody>' + rows + '</tbody></table>' : '') +
+          '</div>';
+        });
+        var overall = grandSolved ? Math.round(grandScore / grandSolved) : 0;
+        var og = grandSolved ? gradeClass(overall) : '—';
+        html += '<div class="fb-student">' +
+          '<div class="fb-name"><span>' + esc(code) + (o.cls ? ' <span class="sub">· ' + esc(o.cls) + '</span>' : '') + '</span>' +
+            '<span class="sub">' + grandSolved + '/' + grandTotal + ' · ' + overall + '/9 · <b>«' + og + '»</b></span></div>' +
+          blocks +
+        '</div>';
+      });
+
+      box.innerHTML = html + '<p class="note">Данные обезличены: в базе только код и результаты. ' +
+        'Коды сопоставляйте со своей таблицей «код → ФИО».</p>';
     });
   }
 
