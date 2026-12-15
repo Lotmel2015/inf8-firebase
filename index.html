@@ -698,6 +698,30 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
   }
 
   /* ── авторизация ───────────────────────────── */
+  /* Логины и пароли учеников 8Г: личный код — это логин */
+  var STUDENT_AUTH = {
+    "8G-101": "XMUX8E",
+    "8G-102": "3H5CUJ",
+    "8G-103": "43Q4SV",
+    "8G-104": "ZRPYEV",
+    "8G-105": "8RN7C4",
+    "8G-106": "QU9HUH",
+    "8G-107": "XHFMCQ",
+    "8G-108": "ZCEYN9",
+    "8G-109": "S5K9RB",
+    "8G-110": "CW6RB8",
+    "8G-111": "NDSJTT",
+    "8G-112": "CUKBHZ",
+    "8G-113": "U3DXTV",
+    "8G-114": "ERM3KC",
+    "8G-115": "TBZVGJ",
+    "8G-116": "SSDYSY",
+    "8G-117": "JZB9JC",
+    "8G-118": "3QE6B4",
+    "8G-119": "QWXTMJ",
+    "8G-120": "FRKNGK",
+  };
+
   function viewLogin() {
     return '<div class="view auth-wrap">' +
       '<div class="auth-card">' +
@@ -707,9 +731,11 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
           '<button class="auth-tab" data-act="auth-role" data-role="teacher" aria-selected="false">Учитель</button>' +
         '</div>' +
         '<div class="auth-pane" data-pane="student">' +
-          '<p class="lead">Введи личный код и класс — прогресс на этом компьютере сохранится автоматически.</p>' +
-          '<label class="auth-label">Личный код</label>' +
-          '<input id="auth-name" class="ainput" type="text" placeholder="Например: X7-K2P" aria-label="Личный код" autocomplete="off">' +
+          '<p class="lead">Введи логин, пароль и класс — прогресс на этом компьютере сохранится автоматически.</p>' +
+          '<label class="auth-label">Логин</label>' +
+          '<input id="auth-name" class="ainput" type="text" placeholder="Например: 8G-101" aria-label="Логин" autocomplete="off">' +
+          '<label class="auth-label">Пароль</label>' +
+          '<input id="auth-pw" class="ainput" type="password" placeholder="Пароль" aria-label="Пароль ученика" autocomplete="off">' +
           '<label class="auth-label">Класс</label>' +
           '<input id="auth-cls" class="ainput" type="text" list="cls-list" placeholder="Например: 8Б" aria-label="Класс" autocomplete="off">' +
           '<datalist id="cls-list"><option value="8А"></option><option value="8Б"></option><option value="8В"></option><option value="8Г"></option></datalist>' +
@@ -2082,17 +2108,27 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
     if (act === "login") {
       var nm = (document.getElementById("auth-name").value || "").trim().toUpperCase().replace(/\s+/g, "");
       var cl = (document.getElementById("auth-cls").value || "").trim();
+      var pw = (document.getElementById("auth-pw").value || "").trim();
       var err = document.getElementById("auth-err");
-      if (!nm || !cl) {
-        if (err) err.textContent = "Введи личный код и выбери класс.";
+      if (!nm || !cl || !pw) {
+        if (err) err.textContent = "Введи логин, пароль и выбери класс.";
         return;
       }
       if (!/^[A-Z0-9-]{4,10}$/.test(nm)) {
-        if (err) err.textContent = "Код — 4–10 латинских букв, цифр и дефисов (например X7-K2P).";
+        if (err) err.textContent = "Логин — 4–10 латинских букв, цифр и дефисов (например 8G-101).";
         return;
       }
       if (/^teacher$/i.test(nm) || /^admin$/i.test(nm)) {
         if (err) err.textContent = "Для учителя используйте вкладку «Учитель».";
+        return;
+      }
+      var expected = STUDENT_AUTH[nm];
+      if (!expected) {
+        if (err) err.textContent = "Такого логина нет. Проверь код или обратись к учителю.";
+        return;
+      }
+      if (expected !== pw.toUpperCase()) {
+        if (err) err.textContent = "Неверный логин или пароль.";
         return;
       }
       enter(nm, cl);
