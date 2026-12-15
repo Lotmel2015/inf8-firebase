@@ -637,7 +637,7 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
 
   var state = {
     solved: {}, answers: {}, attempts: {}, visited: {}, theory: {},
-    firstTry: 0, days: { last: "", count: 0, freeze: 0 }, week: { start: "", tasks: 0 },
+    attemptsAt: {}, firstTry: 0, days: { last: "", count: 0, freeze: 0 }, week: { start: "", tasks: 0 },
     last: null, train: null, review: null, name: "", cls: "", test: null, lastTest: null, vpr: null
   };
   if (KEY) {
@@ -654,7 +654,7 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
     IS_ADMIN = false;
     state = {
       solved: {}, answers: {}, attempts: {}, visited: {}, theory: {},
-      firstTry: 0, days: { last: "", count: 0, freeze: 0 }, week: { start: "", tasks: 0 },
+      attemptsAt: {}, firstTry: 0, days: { last: "", count: 0, freeze: 0 }, week: { start: "", tasks: 0 },
       last: null, train: null, review: null, name: name.trim(), cls: cls.trim(),
       test: null, lastTest: null, vpr: null
     };
@@ -676,7 +676,7 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
     clearActive();
     KEY = "";
     state = { solved: {}, answers: {}, attempts: {}, visited: {}, theory: {},
-      firstTry: 0, days: { last: "", count: 0, freeze: 0 }, week: { start: "", tasks: 0 },
+      attemptsAt: {}, firstTry: 0, days: { last: "", count: 0, freeze: 0 }, week: { start: "", tasks: 0 },
       last: null, train: null, review: null, name: "", cls: "", test: null, lastTest: null, vpr: null };
   }
 
@@ -912,7 +912,8 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
       .replace(/[\s,;:]+/g, "")
       .replace(/[.,;:!?)\]]+$/g, "")
       .replace(/^от/, "")
-      .replace(/до|\.\.\.|…/g, "~");
+      .replace(/(\d)до(\d)/g, "$1~$2")
+      .replace(/\.\.\.|…/g, "~");
     return a;
   }
 
@@ -957,7 +958,13 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
         numsOk = hitN / rn.length >= 0.5;
       }
     }
-    return wordsOk || numsOk;
+    var vOk = false;
+    if (vw.length >= 2) {
+      var hitV = 0;
+      vw.forEach(function (w) { if (rw.indexOf(w) !== -1) hitV++; });
+      vOk = hitV / vw.length >= 0.5;
+    }
+    return wordsOk || numsOk || vOk;
   }
 
   function normCompare(val, t) {
@@ -975,7 +982,8 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
     }
     if (a === b) return true;
     var NUMW = { "ноль": 0, "один": 1, "одна": 1, "два": 2, "две": 2, "три": 3, "четыре": 4,
-                 "пять": 5, "шесть": 6, "семь": 7, "восемь": 8, "девять": 9, "десять": 10 };
+                 "пять": 5, "шесть": 6, "семь": 7, "восемь": 8, "девять": 9, "десять": 10,
+                 "истина": 1, "правда": 1, "true": 1, "ложь": 0, "ложно": 0, "false": 0 };
     var numOf = function (x) {
       var w = String(x).trim().toLowerCase();
       if (NUMW[w] !== undefined) return NUMW[w];
@@ -991,7 +999,7 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
       var key = String(t.k || "");
       var words = wordsOf(key), nums = numbersOf(key);
       var formula = /[=+\-*/^<>]/.test(key);
-      if (!formula && (words.length >= 3 || (words.length === 1 && words[0].length >= 4) || nums.length >= 2)) {
+      if (!formula && (words.length >= 2 || (words.length === 1 && words[0].length >= 4) || nums.length >= 2)) {
         if (refMatch(val, key)) return true;
       }
     }
@@ -1008,6 +1016,26 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
     }
     return false;
   }
+
+  /* Допустимые формулировки для заданий, где эталон слишком узкий */
+  var ACCEPT = {
+    "2.1#3": ["и", "конъюнкция", "соединение"],
+    "2.1#10": ["и", "конъюнкция", "соединение"],
+    "4.1#1": ["регистр", "разный регистр", "регистр букв", "большая и маленькая буква", "заглавная и строчная буква", "различаются регистром"],
+    "4.1#3": ["комментарий", "начинает комментарий", "делает комментарий", "начало комментария", "пишет комментарий", "комментирует"],
+    "4.1#4": ["ячейка памяти", "ячейка памяти для значения", "именованная ячейка", "именованная ячейка памяти", "место для хранения значения"],
+    "4.1#6": ["сверху вниз", "по порядку", "сверху вниз по порядку"]
+  };
+
+  function answerMatches(val, taskId, task) {
+    if (normCompare(val, task)) return true;
+    var alts = ACCEPT[taskId] || [];
+    for (var i = 0; i < alts.length; i++) {
+      if (normCompare(val, { t: task.t, k: alts[i] })) return true;
+    }
+    return false;
+  }
+
   function todayStr() {
     var d = new Date();
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -1052,7 +1080,9 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
   /* ── девятибалльная шкала ──────────────────── */
   function scoreTask(t) {
     if (!isSolved(t)) return 0;
-    var a = (state.attempts || {})[t] || 0;
+    var at = state.attemptsAt || {};
+    var a = at[t];
+    if (a === undefined) a = (state.attempts || {})[t] || 0;
     return a === 0 ? 9 : a === 1 ? 6 : 3;
   }
   var PASS_COVERAGE = 0.7;
@@ -1061,10 +1091,12 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
     var coverage = total ? solved / total : 0;
     var quality = solved ? score / solved : 0;
     var ready = solved > 0 && coverage >= PASS_COVERAGE;
+    var grade = !ready ? "н/д" : coverage >= 0.95 ? "5" : coverage >= 0.8 ? "4" : "3";
     return {
       solved: solved, total: total, score: score,
       coverage: coverage, quality: quality,
-      grade: ready ? gradeClass(quality) : "н/д",
+      mastery: coverage * 9,
+      grade: grade,
       ready: ready
     };
   }
@@ -1085,8 +1117,26 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
   function gradeCourse() {
     return gradeOf(LESSONS.map(function (l) { return l.id; }));
   }
-  function gradeChip(g) {
-    return '<span class="chip grade g' + g + '">' + g + ' / 9</span>';
+  function gradeChip(a) {
+    if (!a || !a.total || !a.solved) return '<span class="chip grade g0">оценка н/д</span>';
+    var g = a.grade;
+    var cls = a.ready ? (g === "5" ? 9 : g === "4" ? 7 : 5) : 0;
+    var mv = a.mastery.toFixed(1).replace(/\.0$/, "").replace(".", ",");
+    var qv = a.quality.toFixed(1).replace(/\.0$/, "").replace(".", ",");
+    return '<span class="chip grade g' + cls + '">оценка ' + (a.ready ? g : "н/д") + '</span>' +
+      '<span class="chip">освоение ' + mv + ' / 9</span>' +
+      '<span class="chip">качество ' + qv + ' / 9</span>';
+  }
+
+  function updateLessonMeta(id) {
+    if (!id) return;
+    var st = statusOf(id);
+    var d = document.getElementById("lesson-done");
+    if (d) d.textContent = st.done + " из " + st.total;
+    var g = document.getElementById("lesson-grade");
+    if (g) g.innerHTML = gradeChip(assessOf([id]));
+    var l = document.getElementById("lesson-done-lead");
+    if (l) l.textContent = "Решено " + st.done + " из " + st.total;
   }
 
   function xp() {
@@ -1377,7 +1427,7 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
           '<div class="mod-hours">' + m.hours + ' ч</div></div>' +
         '<ul class="mod-list">' + rows + '</ul>' +
         '<div class="mod-foot"><div class="track"><div class="fill" style="width:' + p.pct + '%"></div></div>' +
-          '<span>' + p.done + '/' + p.total + ' · ' + (ma.ready ? ma.quality.toFixed(1) + '/9' : 'н/д') + '</span>' +
+          '<span>' + p.done + '/' + p.total + ' · качество ' + (ma.ready ? ma.quality.toFixed(1) + '/9' : 'н/д') + '</span>' +
           (m.num >= 1 && m.num <= 5 ? '<a class="vpr-link" href="#/vpr/' + m.num + '">Контроль ВПР</a>' : '') +
           '</div></section>';
     }).join("");
@@ -1457,7 +1507,7 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
           }).join("") + '</div>';
       } else {
         body = '<div class="drow" style="justify-content:space-between;margin-bottom:8px">' +
-            '<p class="lead" style="margin:0">Решено ' + st.done + ' из ' + st.total + '</p>' +
+            '<p class="lead" id="lesson-done-lead" style="margin:0">Решено ' + st.done + ' из ' + st.total + '</p>' +
             '<a class="btn primary" href="#/train/' + id + '">Тренировка по одной</a></div>' +
           legend() +
           '<p class="lead">Впиши ответ и нажми «Проверить». После первой ошибки появится направление, после второй — следующий шаг, после третьей — разбор приёма в теории.</p>' +
@@ -1492,8 +1542,8 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
           '<span class="chip">' + l.hours + ' ч</span>' +
           '<span class="chip">' + rich(l.par) + '</span>' +
           (HOW[id] ? '<span class="chip badge">опорный урок</span>' : '') +
-          (tasks.length ? '<span class="chip">' + st.done + ' из ' + tasks.length + '</span>' : '') +
-          (tasks.length ? gradeChip(assessOf([id]).quality) : '') +
+          (tasks.length ? '<span class="chip" id="lesson-done">' + st.done + ' из ' + tasks.length + '</span>' : '') +
+          (tasks.length ? '<span id="lesson-grade">' + gradeChip(assessOf([id])) + '</span>' : '') +
         '</div></header>' +
       '<div class="tabs" role="tablist">' + tabsHTML + '</div>' +
       '<section class="panel" role="tabpanel">' + body + '</section>' + foot + '</div>';
@@ -1783,14 +1833,14 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
       var p = progressOf(m.lessons);
       var a = assessOf(m.lessons);
       var mark = p.total && p.done === p.total ? "освоен" : (p.done ? p.pct + "%" : "—");
-      return '<tr><td>' + m.num + '</td><td>' + esc(m.title) + '</td><td>' + m.hours + '</td><td>' + mark + '</td><td>' + (a.ready ? a.quality.toFixed(1) + ' / 9' : "н/д") + '</td></tr>';
+      return '<tr><td>' + m.num + '</td><td>' + esc(m.title) + '</td><td>' + m.hours + '</td><td>' + mark + '</td><td>' + (a.ready ? a.grade : "н/д") + '</td></tr>';
     }).join("");
     return '<div class="view">' +
       '<div class="crumbs"><a href="#/map">Карта курса</a><span class="sep">/</span><span>Сертификат</span></div>' +
       '<div class="cert"><h2>Сертификат' + (withHonors ? ' <span class="honor-badge">с отличием</span>' : '') + ' о прохождении курса</h2>' +
         '<p class="lead">Информатика, 8 класс. Углублённый уровень. ' + pr.done + ' из ' + pr.total + ' заданий, ' + pr.pct + '% курса.</p>' +
         (withHonors ? '<p class="note" style="color:var(--i);font-weight:600">Условие «с отличием» выполнено: уровень ' + lv.n + ' (нужно от 4) и освоено не менее 80% курса.</p>' : '') +
-        '<div class="grade-big">' + (ca.ready ? ca.grade + '<span style="font-size:22px;color:var(--muted)"> / 9</span>' : 'н/д') + '</div>' +
+        '<div class="grade-big">' + (ca.ready ? ca.grade : 'н/д') + '</div>' +
         '<div class="grade-scale">итоговая оценка · освоено ' + Math.round(ca.coverage * 100) + '% · качество ' + Math.round(ca.quality) + ' / 9</div>' +
         '<p><input class="ainput" type="text" data-name="1" aria-label="Имя и фамилия для сертификата" placeholder="Имя и фамилия" value="' + esc(state.name || "") + '" style="max-width:320px;text-align:center"></p>' +
         '<div class="table-wrap"><table><thead><tr><th>№</th><th>Модуль</th><th>Часы</th><th>Статус</th><th>Оценка</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
@@ -1829,15 +1879,15 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
     var rows = MODS.map(function (m) {
       var p = progressOf(m.lessons);
       var a = assessOf(m.lessons);
-      return '<tr><td>' + m.num + '</td><td>' + esc(m.title) + '</td><td>' + p.done + '/' + p.total + '</td><td>' + (a.ready ? a.quality.toFixed(1) + ' / 9' : "н/д") + '</td></tr>';
+      return '<tr><td>' + m.num + '</td><td>' + esc(m.title) + '</td><td>' + p.done + '/' + p.total + '</td><td>' + (a.ready ? a.grade : "н/д") + '</td></tr>';
     }).join("");
     return '<div class="view">' +
       '<div class="crumbs"><a href="#/map">Карта курса</a><span class="sep">/</span><span>Отчёт</span></div>' +
       '<h1 class="page-h1">Отчёт для учителя</h1>' +
-      '<p class="lead">Сводка прогресса ученика: оценки по девятибалльной шкале и активность. Можно скопировать в файл или распечатать.</p>' +
+      '<p class="lead">Сводка прогресса ученика: оценка по пятибалльной шкале, качество по девятибалльной и активность. Можно скопировать в файл или распечатать.</p>' +
       '<div class="report-grid">' +
         '<div class="rep-card"><b>' + pr.done + ' / ' + pr.total + '</b><span>заданий решено</span></div>' +
-        '<div class="rep-card"><b>' + (assessOf(LESSONS.map(function (l) { return l.id; })).ready ? assessOf(LESSONS.map(function (l) { return l.id; })).grade + ' / 9' : 'н/д') + '</b><span>оценка курса · освоено ' + pr.pct + '%</span></div>' +
+        '<div class="rep-card"><b>' + (assessOf(LESSONS.map(function (l) { return l.id; })).ready ? assessOf(LESSONS.map(function (l) { return l.id; })).grade : 'н/д') + '</b><span>оценка курса · освоено ' + pr.pct + '%</span></div>' +
         '<div class="rep-card"><b>' + lv.n + ' · ' + lv.xp + ' XP</b><span>уровень</span></div>' +
         '<div class="rep-card"><b>' + (state.days.count || 0) + ' дн.</b><span>серия · заморозок: ' + (state.days.freeze || 0) + '</span></div>' +
       '</div>' +
@@ -1912,9 +1962,9 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
           '<div><b>Формат</b><span>короткие уроки + тренировка по одной задаче</span></div></div></div>' +
         '<div class="card"><h3>Оценивание</h3><div class="kv">' +
           '<div><b>Балл задания</b><span>9 — верно с первой попытки, 6 — со второй, 3 — с третьей и позже</span></div>' +
-          '<div><b>Качество</b><span>средний балл только по решённым заданиям</span></div>' +
-          '<div><b>Освоение</b><span>доля решённых заданий темы или курса</span></div>' +
-          '<div><b>Оценка темы</b><span>выставляется при освоении не ниже 70%: 8,5+ → «5», 6,5+ → «4», 4,5+ → «3», иначе «н/д»</span></div>' +
+          '<div><b>Качество</b><span>средний балл по решённым заданиям; справочный показатель, на оценку не влияет</span></div>' +
+          '<div><b>Освоение</b><span>доля решённых заданий темы или курса; 9 из 9 — все задания</span></div>' +
+          '<div><b>Оценка темы</b><span>по освоению: 95%+ → «5», 80%+ → «4», 70%+ → «3», иначе «н/д»</span></div>' +
           '<div><b>Контроль</b><span>9 заданий, по 1 баллу: итог 0–9</span></div></div></div>' +
       '</div>' +
       '<div class="card" style="margin-top:16px"><h3>Часы по модулям</h3>' +
@@ -2055,13 +2105,49 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
   }
 
   function markSolved(t, on) {
-    if (on) state.solved[t] = true; else delete state.solved[t];
+    if (on) {
+      state.solved[t] = true;
+      if (!state.attemptsAt) state.attemptsAt = {};
+      if (state.attemptsAt[t] === undefined) state.attemptsAt[t] = (state.attempts || {})[t] || 0;
+    } else {
+      delete state.solved[t];
+      if (state.attemptsAt) delete state.attemptsAt[t];
+    }
     save();
     paintHeader();
+    try { updateLessonMeta(String(t).split("#")[0]); } catch (e) {}
   }
 
   function isTrainCard(card) {
     return !!card.closest(".train-card");
+  }
+
+  function finishSolved(card, t, message) {
+    if (!isSolved(t)) {
+      state.solved[t] = true;
+      if (!state.attemptsAt) state.attemptsAt = {};
+      if (state.attemptsAt[t] === undefined) state.attemptsAt[t] = (state.attempts || {})[t] || 0;
+      if (!((state.attempts || {})[t] > 0)) state.firstTry = (state.firstTry || 0) + 1;
+      touchDay();
+      if (state.week.start !== weekKey()) state.week = { start: weekKey(), tasks: 0 };
+      state.week.tasks = (state.week.tasks || 0) + 1;
+      save();
+    }
+    feedbackFor(card, message || "Верно.", message ? "" : "ok");
+    card.classList.add("solved");
+    var sb = card.querySelector('[data-act="solve"]');
+    if (sb) { sb.classList.add("on"); sb.textContent = "Решено"; }
+    var next = document.querySelector('[data-act="train-next"], [data-act="review-next"], [data-act="test-next"]');
+    if (next && isTrainCard(card)) next.disabled = false;
+    var rn = parse().name;
+    if (rn === "train" && state.train) { state.train.correct = (state.train.correct || 0) + 1; save(); }
+    else if (rn === "review" && state.review) { state.review.correct = (state.review.correct || 0) + 1; save(); }
+    else if (rn === "test" && state.test) { state.test.correct = (state.test.correct || 0) + 1; save(); }
+    var hint = card.querySelector("[data-hint]");
+    if (hint) hint.hidden = true;
+    paintHeader();
+    try { updateLessonMeta(String(t).split("#")[0]); } catch (e) {}
+    try { fbSyncResult(t, scoreTask(t), (state.attempts || {})[t] || 0); } catch (e) {}
   }
 
   function advance(kind, ok) {
@@ -2172,12 +2258,10 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
       var val = (input.value || "").trim();
       if (!val) { feedbackFor(card, "Сначала впиши ответ в поле.", "bad"); input.focus(); return; }
 
-      var firstTry = !(state.attempts[t] > 0);
       if (rec.t && rec.t.t === "ref") {
-        var looks = normCompare(val, rec.t);
+        var looks = answerMatches(val, t, rec.t);
         if (looks) {
-          feedbackFor(card, "Содержательно похоже на верный ответ. Окончательно оценит учитель — отметь «Решено», если уверен.", "");
-          showHint(card, 3, true);
+          finishSolved(card, t, "Похоже на верный ответ — задание зачтено. Учитель может проверить.");
         } else {
           feedbackFor(card, "Пока не похоже на ориентир: сверься с подсказкой и критериями. Автопроверки у этой задачи нет.", "bad");
           showHint(card, 2);
@@ -2189,31 +2273,10 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
         showHint(card, 3, true);
         return;
       }
-      var ok = normCompare(val, rec.t);
+      var ok = answerMatches(val, t, rec.t);
       
       if (ok) {
-        if (!isSolved(t)) {
-          state.solved[t] = true;
-          if (firstTry) state.firstTry = (state.firstTry || 0) + 1;
-          touchDay();
-          if (state.week.start !== weekKey()) state.week = { start: weekKey(), tasks: 0 };
-          state.week.tasks = (state.week.tasks || 0) + 1;
-          save();
-        }
-        feedbackFor(card, "Верно.", "ok");
-        card.classList.add("solved");
-        var sb = card.querySelector('[data-act="solve"]');
-        if (sb) { sb.classList.add("on"); sb.textContent = "Решено"; }
-        var next = document.querySelector('[data-act="train-next"], [data-act="review-next"], [data-act="test-next"]');
-        if (next && isTrainCard(card)) next.disabled = false;
-        var rn = parse().name;
-        if (rn === "train" && state.train) { state.train.correct = (state.train.correct || 0) + 1; save(); }
-        else if (rn === "review" && state.review) { state.review.correct = (state.review.correct || 0) + 1; save(); }
-        else if (rn === "test" && state.test) { state.test.correct = (state.test.correct || 0) + 1; save(); }
-        var hint = card.querySelector("[data-hint]");
-        if (hint) hint.hidden = true;
-        paintHeader();
-        try { fbSyncResult(t, scoreTask(t), state.attempts[t] || 0); } catch (e) {}
+        finishSolved(card, t, "Верно.");
       } else {
         state.attempts[t] = (state.attempts[t] || 0) + 1;
         save();
@@ -2320,7 +2383,7 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
       } else {
         armedReset = false;
         state = { solved: {}, answers: {}, attempts: {}, visited: {}, theory: {},
-firstTry: 0, days: { last: "", count: 0, freeze: 0 }, week: { start: "", tasks: 0 },
+attemptsAt: {}, firstTry: 0, days: { last: "", count: 0, freeze: 0 }, week: { start: "", tasks: 0 },
           last: null, train: null, review: null, name: "", test: null, lastTest: null, vpr: null };
         save(); render();
       }
@@ -2581,8 +2644,8 @@ firstTry: 0, days: { last: "", count: 0, freeze: 0 }, week: { start: "", tasks: 
 
       var html = '<p class="note" style="margin:0 0 8px">' + codes.length + ' ' +
         plural(codes.length, ['код', 'кода', 'кодов']) + ' с данными. ' +
-        'Качество — среднее по решённым (1-я попытка — 9, 2-я — 6, 3-я и позже — 3). ' +
-        'Оценка выставляется, только если решено не меньше 70% заданий темы: 8,5+ → «5», 6,5+ → «4», 4,5+ → «3», иначе «н/д».</p>';
+        'Качество — среднее по решённым (1-я попытка — 9, 2-я — 6, 3-я и позже — 3), справочно. ' +
+        'Оценка — по освоению: 95%+ → «5», 80%+ → «4», 70%+ → «3», иначе «н/д».</p>';
 
       codes.forEach(function (code) {
         var o = byCode[code];
@@ -2620,7 +2683,7 @@ firstTry: 0, days: { last: "", count: 0, freeze: 0 }, week: { start: "", tasks: 
           blocks += '<div class="fb-theme">' +
             '<div class="fb-h"><span><b>' + esc(m.title) + '</b></span>' +
               '<span>' + mDone + '/' + mTotal +
-              (mDone ? ' · ' + Math.round(ma.coverage * 100) + '% · ' + mAvg.toFixed(1) + '/9 · <span class="gr ' + (ma.ready ? 'g' + mGrade : '') + '">«' + mGrade + '»</span>' : ' · нет решений') +
+              (mDone ? ' · ' + Math.round(ma.coverage * 100) + '% · кач. ' + mAvg.toFixed(1) + '/9 · <span class="gr ' + (ma.ready ? 'g' + mGrade : '') + '">«' + mGrade + '»</span>' : ' · нет решений') +
             '</span></div>' +
             (rows ? '<table class="tt"><thead><tr><th>Урок</th><th>Тема</th><th class="num">Решено</th><th class="num">1/2/3+</th><th class="num">Балл</th><th class="num">Оц.</th></tr></thead>' +
               '<tbody>' + rows + '</tbody></table>' : '') +
@@ -2630,7 +2693,7 @@ firstTry: 0, days: { last: "", count: 0, freeze: 0 }, week: { start: "", tasks: 
         var overall = Math.round(sa.quality);
         html += '<div class="fb-student">' +
           '<div class="fb-name"><span>' + esc(code) + (o.cls ? ' <span class="sub">· ' + esc(o.cls) + '</span>' : '') + '</span>' +
-            '<span class="sub">' + grandSolved + '/' + grandTotal + ' · ' + Math.round(sa.coverage * 100) + '% · ' + overall + '/9 · <b>«' + sa.grade + '»</b></span></div>' +
+            '<span class="sub">' + grandSolved + '/' + grandTotal + ' · ' + Math.round(sa.coverage * 100) + '% · кач. ' + overall + '/9 · <b>«' + sa.grade + '»</b></span></div>' +
           blocks +
         '</div>';
       });
@@ -2666,7 +2729,7 @@ firstTry: 0, days: { last: "", count: 0, freeze: 0 }, week: { start: "", tasks: 
         var task = (f.task && f.task.stringValue) || "";
         var val = (f.score && f.score.integerValue) || 0;
         return { lesson: lesson, task: task, val: val };
-      });
+      }).filter(function (r) { return r.lesson; });
       if (!rows.length) { box.innerHTML = '<p class="note">Пока нет синхронизированных результатов. Реши несколько заданий — они появятся здесь.</p>'; return; }
       var byL = {};
       rows.forEach(function (r) { byL[r.lesson] = (byL[r.lesson] || 0) + 1; });
@@ -2675,8 +2738,8 @@ firstTry: 0, days: { last: "", count: 0, freeze: 0 }, week: { start: "", tasks: 
       var a = assess(solvedN, TOTAL, sum);
       var html = '<div class="report-grid">' +
         '<div class="rep-card"><b>' + solvedN + '</b><span>заданий синхронизировано</span></div>' +
-        '<div class="rep-card"><b>' + (a.ready ? a.grade + ' / 9' : 'н/д') + '</b><span>оценка · освоено ' + Math.round(a.coverage * 100) + '%</span></div>' +
-        '<div class="rep-card"><b>' + Math.round(a.quality) + ' / 9</b><span>качество по решённым</span></div>' +
+        '<div class="rep-card"><b>' + (a.ready ? a.grade : 'н/д') + '</b><span>оценка · освоено ' + Math.round(a.coverage * 100) + '%</span></div>' +
+        '<div class="rep-card"><b>' + String(a.quality.toFixed(1)).replace(".", ",") + ' / 9</b><span>качество по решённым</span></div>' +
         '<div class="rep-card"><b>' + Object.keys(byL).length + '</b><span>уроков затронуто</span></div>' +
         '</div><div class="table-wrap" style="margin-top:12px"><table class="plan-table">' +
         '<thead><tr><th>Урок</th><th>Заданий</th></tr></thead><tbody>' +
