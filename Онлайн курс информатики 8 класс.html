@@ -722,6 +722,10 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
     "8G-120": "FRKNGK",
   };
 
+  /* Тестовые доступы для проверки портала */
+  var TEST_TEACHER = { login: "aadmin@admin.ru", password: "admin" };
+  var TEST_STUDENT = { login: "adminchik@adminchik.ru", password: "adminchik", cls: "Тест" };
+
   function viewLogin() {
     return '<div class="view auth-wrap">' +
       '<div class="auth-card">' +
@@ -2434,11 +2438,27 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
     }
 
     if (act === "login") {
-      var nm = (document.getElementById("auth-name").value || "").trim().toUpperCase().replace(/\s+/g, "");
+      var rawName = (document.getElementById("auth-name").value || "").trim();
+      var nm = rawName.toUpperCase().replace(/\s+/g, "");
+      var email = rawName.toLowerCase();
       var cl = (document.getElementById("auth-cls").value || "").trim();
       var pw = (document.getElementById("auth-pw").value || "").trim();
       var err = document.getElementById("auth-err");
-      if (!nm || !cl || !pw) {
+      if (!rawName || !pw) {
+        if (err) err.textContent = "Введи логин и пароль.";
+        return;
+      }
+      if (email === TEST_STUDENT.login) {
+        if (pw !== TEST_STUDENT.password) {
+          if (err) err.textContent = "Неверный логин или пароль.";
+          return;
+        }
+        enter(TEST_STUDENT.login, cl || TEST_STUDENT.cls);
+        location.hash = "#/map";
+        render();
+        return;
+      }
+      if (!cl) {
         if (err) err.textContent = "Введи логин, пароль и выбери класс.";
         return;
       }
@@ -2466,10 +2486,11 @@ main{max-width:900px;margin:0;padding:28px 34px 90px}
     }
 
     if (act === "admin-login") {
-      var lu = (document.getElementById("auth-admin").value || "").trim();
+      var luRaw = (document.getElementById("auth-admin").value || "").trim();
+      var lu = luRaw.toLowerCase();
       var pa = (document.getElementById("auth-pass").value || "").trim();
       var err2 = document.getElementById("auth-err");
-      if (lu === "admin" && pa === "admin") {
+      if ((lu === "admin" && pa === "admin") || (lu === TEST_TEACHER.login && pa === TEST_TEACHER.password)) {
         enterAdmin();
         location.hash = "#/map";
         render();
